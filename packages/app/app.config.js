@@ -214,9 +214,9 @@ export default {
       diagnosticBuildTime: process.env.PASEO_DIAGNOSTIC_BUILD_TIME,
       router: {},
       eas: {
-        projectId: "0e7f65ce-0367-46c8-a238-2b65963d235a",
+        projectId: "08d35e4e-0300-4b03-8b73-c0f916f4ff2d",
       },
     },
-    owner: "getpaseo",
+    owner: "lukelee34",
   },
 };
