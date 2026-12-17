@@ -31,27 +31,16 @@ jobs:
       - name: Install JS dependencies
         run: node scripts/npm-retry.mjs ci
 
-      - name: Build official App dependencies
-        run: npm run build:app-deps:clean
-
       - name: Build official ARM64 APK
-        env:
-          APP_VARIANT: production
         run: npm run build:apk:arm64
 
-      - name: Locate, Sign and Align APK
+      - name: Sign and align APK
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          RAW_APK=$(find packages/app -name "*.apk" | head -n 1)
-          if [ -z "$RAW_APK" ]; then
-            echo "Error: APK file not found!"
-            exit 1
-          fi
-          echo "Found APK at: $RAW_APK"
-
+          RAW_APK="artifacts/paseo-dogfood-arm64.apk"
           FINAL_APK="$RUNNER_TEMP/paseo-${{ github.ref_name }}-android.apk"
 
           if [ -n "$KEYSTORE_BASE64" ]; then
