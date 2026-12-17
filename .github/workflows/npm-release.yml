@@ -1,71 +1,47 @@
-name: NPM Release
+name: Private CLI Package
+run-name: Private CLI Package ${{ github.ref_name }}
 
 on:
   push:
     tags:
       - "v*"
   workflow_dispatch:
-    inputs:
-      package:
-        description: Package to publish
-        type: choice
-        default: "@getpaseo/highlight"
-        options:
-          - "@getpaseo/highlight"
-          - all
-      canary_suffix:
-        description: "Canary suffix (default: canary.<run_id>.<run_attempt>)"
-        type: string
-        required: false
-      dry_run:
-        description: Preview publication without publishing
-        type: boolean
-        default: false
-
-concurrency:
-  group: npm-release
-  queue: max
 
 permissions:
-  contents: read
-  id-token: write
+  contents: write
 
 jobs:
-  publish:
+  pack-cli:
     runs-on: ubuntu-latest
     steps:
-      - name: Require main for manual runs
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          REF: ${{ github.ref }}
-        run: test "$REF" = refs/heads/main
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+
+      - uses: actions/setup-node@249970729cb0ef3589644e289644e2896645e5dc5ba9c38 # v6
         with:
           node-version: "22.20.0"
-          package-manager-cache: false
-      - name: Install npm with trusted publishing support
-        run: npm install --global npm@11.21.0
+          cache: "npm"
+
       - name: Install dependencies
         run: npm ci
-      - name: Stamp canary versions
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          CANARY_SUFFIX: ${{ inputs.canary_suffix }}
-          PACKAGE: ${{ inputs.package }}
-        run: node scripts/publish-release-packages.mjs --prepare-canary --canary-suffix "${CANARY_SUFFIX:-canary.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT}" --package "$PACKAGE"
-      - name: Build packages
+
+      - name: Build CLI and server packages
         run: npm run build:server
-      - name: Publish canary packages
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          CANARY_SUFFIX: ${{ inputs.canary_suffix }}
-          PACKAGE: ${{ inputs.package }}
-          DRY_RUN: ${{ inputs.dry_run }}
+
+      - name: Pack private CLI tarball
         run: |
-          args=(--canary-suffix "${CANARY_SUFFIX:-canary.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT}" --package "$PACKAGE" --tag canary)
-          if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
-          node scripts/publish-release-packages.mjs "${args[@]}"
-      - name: Publish packages
-        if: github.event_name == 'push'
-        run: node scripts/publish-release-packages.mjs --tag "$GITHUB_REF_NAME"
+          mkdir -p release-cli
+          npm pack --workspace=@getpaseo/cli --pack-destination ./release-cli
+
+      - name: Upload CLI tarball to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.ref_name }}" ./release-cli/*.tgz --clobber --repo "${{ github.repository }}"
+
+      - name: Upload CLI artifact (for manual runs)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: paseo-private-cli
+          path: ./release-cli/*.tgz
+          retention-days: 14
