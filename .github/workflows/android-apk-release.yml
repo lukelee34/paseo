@@ -31,36 +31,27 @@ jobs:
       - name: Install JS dependencies
         run: node scripts/npm-retry.mjs ci
 
-      - name: Build all internal workspace packages
-        run: |
-          for pkg in packages/*; do
-            if [ "$pkg" != "packages/app" ] && [ "$pkg" != "packages/website" ] && [ "$pkg" != "packages/desktop" ] && [ -f "$pkg/package.json" ]; then
-              npm run build --prefix "$pkg" --if-present
-            fi
-          done
+      - name: Build official App dependencies
+        run: npm run build:app-deps:clean
 
-      - name: Generate native Android project
-        working-directory: packages/app
+      - name: Build official ARM64 APK
         env:
           APP_VARIANT: production
-        run: npx expo prebuild --platform android --no-install
+        run: npm run build:apk:arm64
 
-      - name: Build Android APK with Gradle
-        working-directory: packages/app/android
-        env:
-          APP_VARIANT: production
-          ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease -x lint -x lintVitalAnalyzeRelease -x lintVitalRelease -x generateReleaseLintModel -x generateReleaseLintVitalModel --max-workers=2
-
-      - name: Sign and align APK
+      - name: Locate, Sign and Align APK
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          RAW_APK="packages/app/android/app/build/outputs/apk/release/app-release.apk"
+          RAW_APK=$(find packages/app -name "*.apk" | head -n 1)
+          if [ -z "$RAW_APK" ]; then
+            echo "Error: APK file not found!"
+            exit 1
+          fi
+          echo "Found APK at: $RAW_APK"
+
           FINAL_APK="$RUNNER_TEMP/paseo-${{ github.ref_name }}-android.apk"
 
           if [ -n "$KEYSTORE_BASE64" ]; then
