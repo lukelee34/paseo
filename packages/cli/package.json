@@ -1,6 +1,6 @@
 {
   "name": "@getpaseo/cli",
-  "version": "0.21.5",
+  "version": "v0.21.5-beta.1",
   "description": "Paseo CLI - control your AI coding agents from the command line",
   "license": "Apache-2.0",
   "repository": {
