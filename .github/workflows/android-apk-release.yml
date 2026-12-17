@@ -32,7 +32,7 @@ jobs:
         run: node scripts/npm-retry.mjs ci
 
       - name: Build internal workspace packages
-        run: npm run build:server
+        run: npm run build --workspace=@getpaseo/protocol && npm run build --workspace=@getpaseo/client
 
       - name: Generate native Android project
         working-directory: packages/app
